@@ -18,39 +18,44 @@ class Bibliotheque:
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        INSERT INTO livres
-        (titre, auteur, isbn, quantite, disponible)
-        VALUES (%s, %s, %s, %s, %s)
-        """
+        try:
+            sql = """
+            INSERT INTO livres
+            (titre, auteur, isbn, quantite, disponible)
+            VALUES (%s, %s, %s, %s, %s)
+            """
 
-        valeurs = (
-            livre.titre,
-            livre.auteur,
-            livre.isbn,
-            livre.quantite,
-            livre.disponible
-        )
+            valeurs = (
+                livre.titre,
+                livre.auteur,
+                livre.isbn,
+                livre.quantite,
+                livre.disponible
+            )
 
-        curseur.execute(sql, valeurs)
-        self.connexion.commit()
+            curseur.execute(sql, valeurs)
+            self.connexion.commit()
 
-        curseur.close()
-        print("Livre ajouté avec succès !")
+            return True, "Livre ajouté avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Afficher tous les livres
     def afficher_livres(self):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute("SELECT * FROM livres")
+        try:
+            curseur.execute("SELECT * FROM livres")
+            return curseur.fetchall()
 
-        livres = curseur.fetchall()
-
-        for livre in livres:
-            print(livre)
-
-        curseur.close()
+        finally:
+            curseur.close()
 
     # Modifier un livre
     def modifier_livre(self, id, nouveau_titre, nouvel_auteur,
@@ -58,60 +63,104 @@ class Bibliotheque:
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        UPDATE livres
-        SET titre=%s, auteur=%s, isbn=%s,
-            quantite=%s,
-            disponible = disponible + (%s - quantite)
-        WHERE id=%s
-        """
+        try:
+            # Vérifier si le livre existe
+            curseur.execute(
+                "SELECT quantite, disponible FROM livres WHERE id=%s",
+                (id,)
+            )
 
-        valeurs = (
-            nouveau_titre,
-            nouvel_auteur,
-            nouvel_isbn,
-            nouvelle_quantite,
-            nouvelle_quantite,
-            id
-        )
+            resultat = curseur.fetchone()
 
-        curseur.execute(sql, valeurs)
-        self.connexion.commit()
+            if resultat is None:
+                return False, "Livre introuvable."
 
-        print("Livre modifié avec succès !")
-        curseur.close()
+            ancienne_quantite, disponible = resultat
+
+            # Calculer le nombre de livres déjà empruntés
+            empruntes = ancienne_quantite - disponible
+
+            if nouvelle_quantite < empruntes:
+                return False, "La quantité ne peut pas être inférieure au nombre de livres empruntés."
+
+            if nouvelle_quantite < 0:
+                return False, "La quantité doit être positive."
+
+            sql = """
+            UPDATE livres
+            SET titre=%s,
+                auteur=%s,
+                isbn=%s,
+                quantite=%s,
+                disponible=%s
+            WHERE id=%s
+            """
+
+            nouvelle_disponibilite = nouvelle_quantite - empruntes
+
+            valeurs = (
+                nouveau_titre,
+                nouvel_auteur,
+                nouvel_isbn,
+                nouvelle_quantite,
+                nouvelle_disponibilite,
+                id
+            )
+
+            curseur.execute(sql, valeurs)
+            self.connexion.commit()
+
+            return True, "Livre modifié avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Supprimer un livre
     def supprimer_livre(self, id):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute(
-            "DELETE FROM livres WHERE id=%s",
-            (id,)
-        )
+        try:
+            curseur.execute(
+                "DELETE FROM livres WHERE id=%s",
+                (id,)
+            )
 
-        self.connexion.commit()
+            if curseur.rowcount == 0:
+                return False, "Livre introuvable."
 
-        print("Livre supprimé avec succès !")
-        curseur.close()
+            self.connexion.commit()
+
+            return True, "Livre supprimé avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Rechercher un livre par son titre
     def rechercher_livre(self, titre):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute(
-            "SELECT * FROM livres WHERE titre LIKE %s",
-            ("%" + titre + "%",)
-        )
+        try:
+            requete = """
+            SELECT * FROM livres
+            WHERE titre LIKE %s
+            """
 
-        resultats = curseur.fetchall()
+            curseur.execute(requete, ("%" + titre + "%",))
 
-        for livre in resultats:
-            print(livre)
+            return curseur.fetchall()
 
-        curseur.close()
+        finally:
+            curseur.close()
 
     # ==================================
     # GESTION DES ETUDIANTS
@@ -122,88 +171,120 @@ class Bibliotheque:
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        INSERT INTO etudiants (nom, prenom, email, filiere)
-        VALUES (%s, %s, %s, %s)
-        """
+        try:
+            sql = """
+            INSERT INTO etudiants
+            (nom, prenom, email, filiere)
+            VALUES (%s, %s, %s, %s)
+            """
 
-        valeurs = (
-            etudiant.nom,
-            etudiant.prenom,
-            etudiant.email,
-            etudiant.filiere
-        )
+            valeurs = (
+                etudiant.nom,
+                etudiant.prenom,
+                etudiant.email,
+                etudiant.filiere
+            )
 
-        curseur.execute(sql, valeurs)
-        self.connexion.commit()
+            curseur.execute(sql, valeurs)
+            self.connexion.commit()
 
-        print("Etudiant ajouté avec succès !")
-        curseur.close()
+            return True, "Etudiant ajouté avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Afficher tous les étudiants
     def afficher_etudiants(self):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute("SELECT * FROM etudiants")
+        try:
+            curseur.execute("SELECT * FROM etudiants")
+            return curseur.fetchall()
 
-        resultats = curseur.fetchall()
-
-        for etudiant in resultats:
-            print(etudiant)
-
-        curseur.close()
+        finally:
+            curseur.close()
 
     # Modifier un étudiant
     def modifier_etudiant(self, id, nom, prenom, email, filiere):
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        UPDATE etudiants
-        SET nom=%s, prenom=%s, email=%s, filiere=%s
-        WHERE id=%s
-        """
+        try:
+            curseur.execute(
+                "SELECT id FROM etudiants WHERE id=%s",
+                (id,)
+            )
 
-        valeurs = (nom, prenom, email, filiere, id)
+            if curseur.fetchone() is None:
+                return False, "Etudiant introuvable."
 
-        curseur.execute(sql, valeurs)
-        self.connexion.commit()
+            sql = """
+            UPDATE etudiants
+            SET nom=%s, prenom=%s, email=%s, filiere=%s
+            WHERE id=%s
+            """
 
-        print("Etudiant modifié avec succès !")
-        curseur.close()
+            valeurs = (nom, prenom, email, filiere, id)
+
+            curseur.execute(sql, valeurs)
+            self.connexion.commit()
+
+            return True, "Etudiant modifié avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Supprimer un étudiant
     def supprimer_etudiant(self, id):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute(
-            "DELETE FROM etudiants WHERE id=%s",
-            (id,)
-        )
+        try:
+            curseur.execute(
+                "DELETE FROM etudiants WHERE id=%s",
+                (id,)
+            )
 
-        self.connexion.commit()
+            if curseur.rowcount == 0:
+                return False, "Etudiant introuvable."
 
-        print("Etudiant supprimé avec succès !")
-        curseur.close()
+            self.connexion.commit()
+
+            return True, "Etudiant supprimé avec succès !"
+
+        except Exception as erreur:
+            self.connexion.rollback()
+            return False, str(erreur)
+
+        finally:
+            curseur.close()
 
     # Rechercher un étudiant par son nom
     def rechercher_etudiant(self, nom):
 
         curseur = self.connexion.cursor()
 
-        curseur.execute(
-            "SELECT * FROM etudiants WHERE nom LIKE %s",
-            ("%" + nom + "%",)
-        )
+        try:
+            requete = """
+            SELECT * FROM etudiants
+            WHERE nom LIKE %s
+            """
 
-        resultats = curseur.fetchall()
+            curseur.execute(requete, ("%" + nom + "%",))
 
-        for etudiant in resultats:
-            print(etudiant)
+            return curseur.fetchall()
 
-        curseur.close()
+        finally:
+            curseur.close()
 
     # ==================================
     # GESTION DES EMPRUNTS
@@ -231,6 +312,15 @@ class Bibliotheque:
             if resultat[0] <= 0:
                 raise Exception("Ce livre n'est pas disponible.")
 
+            # Vérifier si l'étudiant existe
+            curseur.execute(
+                "SELECT id FROM etudiants WHERE id=%s",
+                (etudiant_id,)
+            )
+
+            if curseur.fetchone() is None:
+                raise Exception("Etudiant introuvable.")
+
             # Enregistrer l'emprunt
             sql = """
             INSERT INTO emprunts
@@ -250,11 +340,12 @@ class Bibliotheque:
             )
 
             self.connexion.commit()
-            print("Emprunt enregistré avec succès !")
+
+            return True, "Emprunt enregistré avec succès !"
 
         except Exception as erreur:
             self.connexion.rollback()
-            print("Erreur :", erreur)
+            return False, str(erreur)
 
         finally:
             curseur.close()
@@ -300,11 +391,12 @@ class Bibliotheque:
             )
 
             self.connexion.commit()
-            print("Retour enregistré avec succès !")
+
+            return True, "Retour enregistré avec succès !"
 
         except Exception as erreur:
             self.connexion.rollback()
-            print("Erreur :", erreur)
+            return False, str(erreur)
 
         finally:
             curseur.close()
@@ -314,55 +406,54 @@ class Bibliotheque:
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        SELECT
-            emprunts.id,
-            livres.titre,
-            etudiants.nom,
-            etudiants.prenom,
-            emprunts.date_emprunt,
-            emprunts.statut
-        FROM emprunts
-        INNER JOIN livres ON emprunts.livre_id = livres.id
-        INNER JOIN etudiants ON emprunts.etudiant_id = etudiants.id
-        WHERE emprunts.statut = 'En cours'
-        """
+        try:
+            sql = """
+            SELECT
+                emprunts.id,
+                livres.titre,
+                etudiants.nom,
+                etudiants.prenom,
+                emprunts.date_emprunt,
+                emprunts.date_retour,
+                emprunts.statut
+            FROM emprunts
+            INNER JOIN livres ON emprunts.livre_id = livres.id
+            INNER JOIN etudiants ON emprunts.etudiant_id = etudiants.id
+            WHERE emprunts.statut = 'En cours'
+            ORDER BY emprunts.id DESC
+            """
 
-        curseur.execute(sql)
+            curseur.execute(sql)
 
-        resultats = curseur.fetchall()
+            return curseur.fetchall()
 
-        for emprunt in resultats:
-            print(emprunt)
-
-        curseur.close()
+        finally:
+            curseur.close()
 
     # Afficher l'historique de tous les emprunts
     def afficher_historique_emprunts(self):
 
         curseur = self.connexion.cursor()
 
-        sql = """
-        SELECT
-            emprunts.id,
-            livres.titre,
-            etudiants.nom,
-            etudiants.prenom,
-            emprunts.date_emprunt,
-            emprunts.date_retour,
-            emprunts.statut
-        FROM emprunts
-        INNER JOIN livres ON emprunts.livre_id = livres.id
-        INNER JOIN etudiants ON emprunts.etudiant_id = etudiants.id
-        ORDER BY emprunts.id DESC
-        """
+        try:
+            sql = """
+            SELECT
+                emprunts.id,
+                livres.titre,
+                etudiants.nom,
+                etudiants.prenom,
+                emprunts.date_emprunt,
+                emprunts.date_retour,
+                emprunts.statut
+            FROM emprunts
+            INNER JOIN livres ON emprunts.livre_id = livres.id
+            INNER JOIN etudiants ON emprunts.etudiant_id = etudiants.id
+            ORDER BY emprunts.id DESC
+            """
 
-        curseur.execute(sql)
+            curseur.execute(sql)
 
-        resultats = curseur.fetchall()
+            return curseur.fetchall()
 
-        for emprunt in resultats:
-            print(emprunt)
-
-        curseur.close()
-
+        finally:
+            curseur.close()
