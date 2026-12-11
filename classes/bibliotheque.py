@@ -457,3 +457,4 @@ class Bibliotheque:
 
         finally:
             curseur.close()
+            
