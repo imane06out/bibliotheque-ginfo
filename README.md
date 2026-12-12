@@ -1,10 +1,9 @@
 # Gestion d'une bibliothèque du Département G.Info
 
 Application de bureau en **Python** (POO) avec interface graphique **Tkinter** et base de données **MySQL**.
-Projet du module Programmation Orientée Objet en Python — Cycle ingénieur LSI 1 (projet n°7, Partie II).
+Projet du module Programmation Orientée Objet en Python.
 
-**Auteures :** CHIBIBI Nouhaila · OUTAZOULT Imane
-**Encadrant :** Pr. EN-NAIMI El Mokhtar
+**Auteures :** CHIBIBI Nouhaila · imane06out
 
 ## Fonctionnalités
 - **Livres** : ajouter, modifier, supprimer, rechercher par titre.
